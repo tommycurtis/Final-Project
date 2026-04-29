@@ -1,0 +1,257 @@
+using System;
+
+// CS 106 Final Project - DungeonEscape
+// A text-based dungeon crawler with combat, inventory, and a boss fight
+// Author: [Your Name]
+// Date: [Date]
+
+class Player
+{
+    public string Name;
+    public int HP;
+    public int MaxHP;
+    public int Attack;
+    public int Gold;
+    public int Potions;
+
+    public Player(string name)
+    {
+        Name = name;
+        HP = 100;
+        MaxHP = 100;
+        Attack = 15;
+        Gold = 0;
+        Potions = 2;
+    }
+
+    public bool IsAlive()
+    {
+        return HP > 0;
+    }
+
+    public void UsePotion()
+    {
+        if (Potions > 0)
+        {
+            int heal = 30;
+            HP += heal;
+            if (HP > MaxHP) HP = MaxHP;
+            Potions--;
+            Console.WriteLine($"You drink a potion and recover {heal} HP. HP: {HP}/{MaxHP}");
+        }
+        else
+        {
+            Console.WriteLine("You have no potions left!");
+        }
+    }
+
+    public void ShowStats()
+    {
+        Console.WriteLine($"\n--- {Name}'s Stats ---");
+        Console.WriteLine($"  HP: {HP}/{MaxHP}");
+        Console.WriteLine($"  Attack: {Attack}");
+        Console.WriteLine($"  Potions: {Potions}");
+        Console.WriteLine($"  Gold: {Gold}");
+        Console.WriteLine("--------------------");
+    }
+}
+
+class Enemy
+{
+    public string Name;
+    public int HP;
+    public int Attack;
+    public int GoldDrop;
+
+    public Enemy(string name, int hp, int attack, int gold)
+    {
+        Name = name;
+        HP = hp;
+        Attack = attack;
+        GoldDrop = gold;
+    }
+
+    public bool IsAlive()
+    {
+        return HP > 0;
+    }
+}
+
+class Game
+{
+    static Random rng = new Random();
+
+    static string[] enemyNames = { "Goblin", "Skeleton", "Troll", "Dark Elf", "Orc Warrior" };
+    static string[] roomDescriptions = {
+        "a damp stone corridor filled with cobwebs.",
+        "a crumbling room with a broken fountain in the corner.",
+        "a narrow hallway lit by a single flickering torch.",
+        "a large chamber with bones scattered across the floor.",
+        "a misty cave that smells of sulfur."
+    };
+
+    static Enemy SpawnEnemy(bool isBoss)
+    {
+        if (isBoss)
+        {
+            return new Enemy("DUNGEON BOSS - Dragon Lord", 120, 25, 100);
+        }
+
+        int index = rng.Next(enemyNames.Length);
+        int hp = rng.Next(30, 65);
+        int atk = rng.Next(8, 18);
+        int gold = rng.Next(5, 25);
+        return new Enemy(enemyNames[index], hp, atk, gold);
+    }
+
+    static bool Combat(Player player, Enemy enemy)
+    {
+        Console.WriteLine($"\n*** A {enemy.Name} appears! ***");
+        Console.WriteLine($"  Enemy HP: {enemy.HP}  |  Enemy Attack: {enemy.Attack}");
+
+        while (player.IsAlive() && enemy.IsAlive())
+        {
+            Console.WriteLine($"\nYour HP: {player.HP}/{player.MaxHP}  |  {enemy.Name} HP: {enemy.HP}");
+            Console.WriteLine("What do you do?");
+            Console.WriteLine("  1. Attack");
+            Console.WriteLine("  2. Use Potion");
+            Console.WriteLine("  3. Try to Flee");
+            Console.Write("Choice: ");
+
+            string input = Console.ReadLine();
+
+            switch (input)
+            {
+                case "1":
+                    // Player attacks with a little variance
+                    int playerDmg = player.Attack + rng.Next(-3, 6);
+                    enemy.HP -= playerDmg;
+                    Console.WriteLine($"You strike the {enemy.Name} for {playerDmg} damage!");
+
+                    if (enemy.IsAlive())
+                    {
+                        int enemyDmg = enemy.Attack + rng.Next(-3, 6);
+                        player.HP -= enemyDmg;
+                        Console.WriteLine($"The {enemy.Name} hits you for {enemyDmg} damage!");
+                    }
+                    break;
+
+                case "2":
+                    player.UsePotion();
+                    // Enemy still gets to attack while you drink
+                    int atkWhileHealing = enemy.Attack + rng.Next(-2, 4);
+                    player.HP -= atkWhileHealing;
+                    Console.WriteLine($"The {enemy.Name} attacks while you're distracted for {atkWhileHealing} damage!");
+                    break;
+
+                case "3":
+                    // 40% chance to flee successfully
+                    if (rng.Next(100) < 40)
+                    {
+                        Console.WriteLine("You successfully flee from the battle!");
+                        return false; // false = didn't win, but didn't die
+                    }
+                    else
+                    {
+                        int fleeDmg = enemy.Attack + rng.Next(0, 8);
+                        player.HP -= fleeDmg;
+                        Console.WriteLine($"You failed to escape! The {enemy.Name} hits you for {fleeDmg} damage!");
+                    }
+                    break;
+
+                default:
+                    Console.WriteLine("Invalid choice. You hesitate and lose your turn!");
+                    int idleDmg = enemy.Attack;
+                    player.HP -= idleDmg;
+                    Console.WriteLine($"The {enemy.Name} hits you for {idleDmg} damage!");
+                    break;
+            }
+        }
+
+        if (!player.IsAlive())
+        {
+            return false;
+        }
+
+        // Enemy defeated
+        Console.WriteLine($"\nYou defeated the {enemy.Name}!");
+        player.Gold += enemy.GoldDrop;
+        Console.WriteLine($"You found {enemy.GoldDrop} gold!");
+
+        // Random chance to find a potion
+        if (rng.Next(100) < 35)
+        {
+            player.Potions++;
+            Console.WriteLine("You also found a potion!");
+        }
+
+        return true;
+    }
+
+    static void Main(string[] args)
+    {
+        Console.WriteLine("========================================");
+        Console.WriteLine("          DUNGEON ESCAPE                ");
+        Console.WriteLine("========================================");
+        Console.WriteLine("Can you fight through the dungeon and escape?");
+        Console.Write("\nEnter your hero's name: ");
+        string name = Console.ReadLine();
+
+        if (string.IsNullOrWhiteSpace(name))
+            name = "Hero";
+
+        Player player = new Player(name);
+
+        Console.WriteLine($"\nWelcome, {player.Name}! You wake up trapped in a dungeon.");
+        Console.WriteLine("You must fight through 5 rooms and defeat the boss to escape!");
+        Console.WriteLine("\nPress ENTER to begin...");
+        Console.ReadLine();
+
+        int totalRooms = 5;
+
+        for (int room = 1; room <= totalRooms; room++)
+        {
+            Console.WriteLine("\n========================================");
+            Console.WriteLine($"  ROOM {room} of {totalRooms}");
+            Console.WriteLine("========================================");
+
+            string desc = roomDescriptions[(room - 1) % roomDescriptions.Length];
+            Console.WriteLine($"You enter {desc}");
+
+            player.ShowStats();
+            Console.WriteLine("\nPress ENTER to look around...");
+            Console.ReadLine();
+
+            bool isBossRoom = (room == totalRooms);
+            Enemy enemy = SpawnEnemy(isBossRoom);
+
+            bool result = Combat(player, enemy);
+
+            if (!player.IsAlive())
+            {
+                Console.WriteLine("\n========================================");
+                Console.WriteLine($"  You have been defeated in room {room}...");
+                Console.WriteLine($"  Final Gold collected: {player.Gold}");
+                Console.WriteLine("  GAME OVER");
+                Console.WriteLine("========================================");
+                return;
+            }
+
+            if (isBossRoom && result)
+            {
+                Console.WriteLine("\n========================================");
+                Console.WriteLine("  YOU ESCAPED THE DUNGEON!");
+                Console.WriteLine($"  Final Gold: {player.Gold}");
+                Console.WriteLine($"  HP remaining: {player.HP}/{player.MaxHP}");
+                Console.WriteLine("  CONGRATULATIONS - YOU WIN!");
+                Console.WriteLine("========================================");
+                return;
+            }
+
+            if (!result && !isBossRoom)
+            {
+                Console.WriteLine("You fled the room and press forward cautiously.");
+            }
+        }
+    }
+}
